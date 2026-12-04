@@ -9,4 +9,4 @@ export const demoRestaurants = [
   restaurant_id, name, cuisine, price_range, location, description, image_url: `/photos/${image}.jpg`,
 }));
 
-export const swipeLabels = { liked: 'Like', disliked: 'Pass', havent_been: 'Haven’t been' };
+export const swipeLabels = { liked: 'Liked', disliked: 'Disliked', havent_been_interested: 'Haven’t been, but interested', havent_been_not_interested: 'Haven’t been, not interested', havent_been: 'Haven’t been (legacy)' };

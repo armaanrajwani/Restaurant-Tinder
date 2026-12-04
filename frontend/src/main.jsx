@@ -7,7 +7,7 @@ import { Account, Details, Owner, Modal } from './panels';
 import './style.css';
 
 const sections = [[Compass, 'Discover'], [Bookmark, 'Saved'], [History, 'Activity']];
-const choices = [[X, 'disliked'], [Compass, 'havent_been'], [Heart, 'liked']];
+const choices = [[Heart, 'liked'], [X, 'disliked'], [Compass, 'havent_been_interested'], [X, 'havent_been_not_interested']];
 
 function Photo({ restaurant, ...props }) {
   return <img {...props} src={restaurant.image_url || '/photos/cover.jpg'} alt=""

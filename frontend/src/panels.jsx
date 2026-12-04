@@ -175,7 +175,7 @@ export function Owner({ token, onExpired }) {
         <label>Image URL<input name="image_url" type="url" defaultValue={restaurant.image_url || ''} maxLength={500}/></label>
         <div className="form-actions"><button className="primary" disabled={busy}>Save listing</button><button className="outline" type="button" disabled={busy} onClick={() => setEditing(null)}>Cancel</button></div>
       </form> : <div className="form-actions"><button className="outline" disabled={busy} onClick={() => setEditing(restaurant.restaurant_id)}>Edit listing</button>
-        <button className="outline" disabled={busy} onClick={() => submit('promote', restaurant)}>Activate test promotion</button></div>}
+        <button className="outline" disabled={busy} onClick={() => submit('promote', restaurant)}>Buy $50 test promotion</button></div>}
     </section>)}
   </>;
 }

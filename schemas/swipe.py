@@ -6,7 +6,7 @@ from typing import Literal
 from datetime import datetime
 
 # Restrict swipe types to the three choices Dishr supports.
-SwipeType = Literal["liked", "disliked", "havent_been"]
+SwipeType = Literal["liked", "disliked", "havent_been_interested", "havent_been_not_interested"]
 
 # A new swipe request: which restaurant and what choice.
 class SwipeCreate(BaseModel):

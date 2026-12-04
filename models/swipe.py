@@ -26,7 +26,7 @@ class RestaurantSwipe(Base):
 
     # Stores the choice; API validation limits the allowed values.
     swipe_type = Column(
-        String(20),
+        String(32),
         nullable=False
     )
 

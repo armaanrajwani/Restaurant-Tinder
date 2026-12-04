@@ -22,4 +22,4 @@ def test_purchase(restaurant_id: int, db: Session = Depends(get_db), user: User 
     db.add(promotion)
     db.commit()
     db.refresh(promotion)
-    return {'promotion_id': promotion.promotion_id, 'test_payment': True, 'ends_at_utc': promotion.ends_at}
+    return {'promotion_id': promotion.promotion_id, 'test_payment': True, 'amount_cad': 50, 'ends_at_utc': promotion.ends_at}

@@ -66,7 +66,7 @@ h2 { margin: 8px 0 6px; font: 600 32px/1.1 var(--serif); letter-spacing: -.035em
 .choices button > span { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; transition: transform .15s; }
 .choices button:hover > span { transform: translateY(-3px); }
 .disliked span { background: #f4e5df; color: #a3493a; }
-.havent_been span { background: #f1e6d2; color: #805b2f; }
+.havent_been_interested span { background: #f1e6d2; color: #805b2f; }
 .liked span { background: var(--red); color: white; }
 .deck-meta { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 5px 15px; margin-top: 15px; color: var(--muted); font-size: 11px; }
 .keyboard { display: inline-flex; align-items: center; gap: 4px; }
@@ -118,3 +118,7 @@ textarea { min-height: 80px; resize: vertical; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+.havent_been_not_interested span { background: #e8e8e8; color: #555; }
+.choices { gap: 8px; }
+.choices button { flex: 1; min-width: 0; max-width: 110px; }
