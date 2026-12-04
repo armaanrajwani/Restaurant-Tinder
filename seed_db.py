@@ -51,7 +51,7 @@ def run_seed():
             RestaurantSwipe(user_id=1, restaurant_id=24, swipe_type="liked"),
             RestaurantSwipe(user_id=1, restaurant_id=32, swipe_type="liked"),
             RestaurantSwipe(user_id=1, restaurant_id=39, swipe_type="liked"),
-            RestaurantSwipe(user_id=1, restaurant_id=3, swipe_type="havent_been"),
+            RestaurantSwipe(user_id=1, restaurant_id=3, swipe_type="havent_been_interested"),
             RestaurantSwipe(user_id=1, restaurant_id=38, swipe_type="disliked"),
             RestaurantSwipe(user_id=2, restaurant_id=1, swipe_type="liked"),
             RestaurantSwipe(user_id=2, restaurant_id=2, swipe_type="liked"),

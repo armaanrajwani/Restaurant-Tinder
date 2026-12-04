@@ -1,12 +1,13 @@
-# Backend update
-1. Back up dishr_test. Run migration.sql in MySQL Workbench against the existing database created by dishr_seed.sql. Do NOT rerun the destructive seed script. If starting fresh, run dishr_seed.sql first, then migration.sql. Older db_test.sql uses incompatible swipe/save table names.
-2. Copy .env.example to .env and set your MySQL password and a fresh random JWT secret. Rotate the original exposed credentials. Install with `python -m pip install -r requirements.txt`.
-3. Run `python -m uvicorn main:app --port 8003 --reload`; open http://127.0.0.1:8003/docs.
-4. After verifying ownership outside the app, run `python create_owner.py` locally as a trusted operator. Enter the existing restaurant ID, owner name, email and business name. The script creates and links the account atomically and prints a generated password once. Deliver credentials securely. There is no public owner registration endpoint. Existing owner accounts should be audited manually; removing the endpoint does not revoke them.
-5. POST /owners/login; authorize with access_token. GET /owners/restaurants; PATCH /owners/restaurants/1 with e.g. {"description":"Updated description"}. Try another restaurant; expect 404.
-6. POST /promotions/test-purchase/1 with owner token. This simulates a seven-day promotion only; no money is collected. Disable ENABLE_TEST_PROMOTIONS outside demos. Real payments require a verified payment-provider webhook and checkout integration, not included.
-7. Register/login as a customer via /auth. GET /restaurants/recommended. Initially review count determines rank except for promotion boost. Preference weight increases after 10 currently recorded distinct swipes, reaching 70% at 30. Likes/dislikes are smoothed per exact cuisine label; havent_been is neutral. Already swiped restaurants are excluded. Results are capped at remaining allowance.
-8. POST /swipes/ with {"restaurant_id":1,"swipe_type":"liked"}; GET /swipes/remaining. Submit 10 valid requests (including updates); the 11th returns 429. Deleting a swipe does not restore allowance. Daily limit uses Halifax midnight; historical swipes before migration are not counted toward the new counter.
-9. Existing routes remain available; customer-only swipe/save/review actions now check customer role. General restaurant listing is unchanged; use recommended endpoint for swipe feed.
+# Dishr update: four swipes and demo owner
 
-Validation: Python compilation only; live MySQL/Swagger and concurrency tests still required. No frontend modifications. The old routes/swipe.py fragment is unused. The migration assumes the current dishr_seed.sql schema.
+Existing database: back up dishr_test and stop the server. Keep your own .env (not included in this ZIP); set ENABLE_TEST_PROMOTIONS=true for local testing only. Install requirements. Run migration.sql in MySQL Workbench if not already applied, then run `python migrate_swipes.py` and `python create_demo_owner.py` from this directory. Never rerun dishr_seed.sql on an existing database: it drops the database. For a fresh database run dishr_seed.sql and migration.sql first. The older db_test.sql is incompatible.
+
+Start backend: `python -m uvicorn main:app --port 8003 --reload`. Frontend: `cd frontend`, `npm ci`, `npm run dev`. Open the URL Vite prints. Swagger: http://127.0.0.1:8003/docs.
+
+Demo owner: The Brooklyn Warehouse (ID 46), demo.owner@dishr.ca / DishrDemo2026!. Use Restaurant owners in the frontend or POST /owners/login. The provisioning script refuses to overwrite a different owner. This is a fictional local test account, not actual verified ownership. Never deploy these credentials. Use create_owner.py for real verified owner provisioning.
+
+Owner dashboard: Buy $50 test promotion. No real payment is processed. Each purchase lasts seven days; active boosts stack up to three for ranking (+0.25 each). Sign out and log in as a customer to see sponsored recommendations. Already-swiped restaurants are excluded, and the existing daily limit of 10 is retained.
+
+Swipe values: liked (+1), disliked (-1), havent_been_interested (+0.5), havent_been_not_interested (-0.5). For each cuisine, score = normalized review count + 0.7 * sum(signals)/(number of signals + 2) + promotion boost. This takes effect immediately after a swipe. Old havent_been records remain neutral because interest is unknown. The frontend refreshes recommendations after each successful swipe. Left/right gestures still mean disliked/liked; use the four buttons for all options.
+
+The two original PDF guides predate this update; follow this README instead. Live MySQL and browser testing are required.

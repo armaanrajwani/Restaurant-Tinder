@@ -58,12 +58,12 @@ CREATE TABLE restaurant_swipes (
     swipe_id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,
     restaurant_id INT NOT NULL,
-    swipe_type VARCHAR(20) NOT NULL,
+    swipe_type VARCHAR(32) NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT unique_user_restaurant UNIQUE (user_id, restaurant_id),
     FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
     FOREIGN KEY (restaurant_id) REFERENCES restaurants(restaurant_id) ON DELETE CASCADE,
-    CHECK (swipe_type IN ('liked', 'disliked', 'havent_been'))
+    CONSTRAINT ck_swipe_type CHECK (swipe_type IN ('liked', 'disliked', 'havent_been_interested', 'havent_been_not_interested', 'havent_been'))
 );
 
 -- 5. SAVED RESTAURANTS (Matches models/saved.py & schemas/saved.py)
