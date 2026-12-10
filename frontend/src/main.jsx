@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { ArrowLeft, ArrowRight, Bookmark, ChevronDown, Compass, Heart, History, MapPin, SlidersHorizontal, Sparkles, Store, UserRound, Utensils, X } from 'lucide-react';
 import { api, readLocal, storeLocal } from './api';
 import { demoRestaurants, swipeLabels } from './demo';
-import { Account, Details, Owner, Modal } from './panels';
+import { Account, Details, Owner, Modal, AddRestaurant, Achievements, ClosureBanner } from './panels';
 import './style.css';
 
 const sections = [[Compass, 'Discover'], [Bookmark, 'Saved'], [History, 'Activity']];
@@ -33,13 +33,44 @@ function App() {
   const [busy, setBusy] = useState(false);
   const gesture = useRef(null);
   const token = session?.token;
+  const knownCatalog = useRef(null);
+  const activeRef = useRef(null);
+  const [priority, setPriority] = useState([]);
+  const [held, setHeld] = useState(null);
+  const [dismissed, setDismissed] = useState([]);
+  useEffect(() => {
+    knownCatalog.current = null; setPriority([]); setHeld(null); setDismissed([]);
+  }, [token]);
+  function receiveCatalog(result) {
+    const ids = new Set(result.map(r => r.restaurant_id));
+    if (knownCatalog.current) {
+      const added = result.filter(r => !knownCatalog.current.has(r.restaurant_id));
+      if (added.length) {
+        if (activeRef.current) setHeld(old => old ?? activeRef.current?.restaurant_id ?? null);
+        setPriority(old => [...new Set([...added.map(r => r.restaurant_id), ...old])]);
+      }
+    }
+    knownCatalog.current = ids;
+    setCatalog(result);
+  }
+  useEffect(() => {
+    if (!token || session.role !== 'customer' || demo) return;
+    let stopped = false, pending = false;
+    const timer = setInterval(async () => {
+      if (pending) return;
+      pending = true;
+      try { const result = await api('/restaurants/'); if (!stopped) receiveCatalog(result); }
+      catch {} finally { pending = false; }
+    }, 2000);
+    return () => { stopped = true; clearInterval(timer); };
+  }, [token, session?.role, demo]);
 
   useEffect(() => {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort('timeout'), 4500);
     api('/restaurants/', { signal: controller.signal }).then(result => {
       if (controller.signal.aborted) return;
-      setCatalog(result);
+      receiveCatalog(result);
       setOffline(false);
     }).catch(() => {
       if (controller.signal.aborted && controller.signal.reason !== 'timeout') return;
@@ -81,7 +112,10 @@ function App() {
   const deck = (demo || !token || session.role === 'owner' ? restaurants : accountData?.deck || [])
     .filter(restaurant => !swipes.some(item => item.restaurant_id === restaurant.restaurant_id));
   const matches = deck.filter(restaurant => (!cuisine || restaurant.cuisine === cuisine) && (!price || restaurant.price_range === price));
-  const active = matches[0];
+  const priorityCards = priority.map(id => restaurants.find(r => r.restaurant_id === id)).filter(r => r && !dismissed.includes(r.restaurant_id) && !swipes.some(s => s.restaurant_id === r.restaurant_id));
+  const heldCard = held && !dismissed.includes(held) && !swipes.some(s => s.restaurant_id === held) ? restaurants.find(r => r.restaurant_id === held) : null;
+  const active = !demo && session?.role === 'customer' ? heldCard || priorityCards[0] || (accountData?.quota?.remaining !== 0 ? matches.find(r => !dismissed.includes(r.restaurant_id)) : null) : matches[0];
+  activeRef.current = active;
   const cuisines = [...new Set(restaurants.map(item => item.cuisine).filter(Boolean))].sort();
   const byId = new Map(restaurants.map(item => [item.restaurant_id, item]));
   const remaining = demo ? matches.length : accountData?.quota?.remaining;
@@ -139,7 +173,7 @@ function App() {
   }
 
   function swipe(type) {
-    if (!active || !requireCustomer()) return;
+    if (!active || !requireCustomer() || (!demo && remaining === 0)) return;
     const restaurant_id = active.restaurant_id;
     run(async () => {
       if (demo) {
@@ -211,6 +245,7 @@ function App() {
           <h1>Find your next <em>bite.</em></h1>
           <p>Discover Halifax restaurants, one swipe at a time.</p>
         </div>
+        {!demo && <button className="outline" onClick={() => { if (requireCustomer("add")) setModal({type: "add"}); }}>+ Add a restaurant</button>}
         <div className="filters" aria-label="Restaurant filters">
           <SlidersHorizontal size={18} className="filters-icon"/>
           <label><span className="sr-only">Cuisine</span><select value={cuisine} onChange={event => setCuisine(event.target.value)}><option value="">All cuisines</option>{cuisines.map(item => <option key={item}>{item}</option>)}</select><ChevronDown size={14}/></label>
@@ -243,12 +278,14 @@ function App() {
               <div className="card-body">
                 <div className="tags">{active.cuisine && <span>{active.cuisine}</span>}{active.price_range && <span>{active.price_range}</span>}</div>
                 <h2>{active.name}</h2>
+                <ClosureBanner restaurant={active}/>
                 {active.location && <div className="address"><MapPin size={15}/>{active.location}</div>}
                 {active.description && <p>{active.description}</p>}
                 <button className="detail-link" onClick={() => setModal({ type: 'details', restaurant: active })}>View restaurant <ArrowRight size={17}/></button>
               </div>
             </article>
-            <div className="choices">{choices.map(([Icon, value]) => <button className={value} key={value} disabled={busy} onClick={() => swipe(value)}><span><Icon size={24}/></span>{swipeLabels[value]}</button>)}</div>
+            <div className="choices">{choices.map(([Icon, value]) => <button className={value} key={value} disabled={busy || (!demo && limitReached)} onClick={() => swipe(value)}><span><Icon size={24}/></span>{swipeLabels[value]}</button>)}</div>
+            {!demo && session?.role === 'customer' && (limitReached || priorityCards.length > 0) && <button className="outline" onClick={() => { setDismissed(old => [...old, active.restaurant_id]); setHeld(null); }}>Next card (no swipe)</button>}
             <div className="deck-meta">{remaining !== undefined && <span>{demo ? `${remaining} sample spots left` : `${remaining} swipes left today`}</span>}<span className="keyboard"><ArrowLeft size={12}/> <ArrowRight size={12}/> Swipe or use arrow keys</span></div>
           </> : <div className="empty">
             <Compass size={34}/>
@@ -270,12 +307,13 @@ function App() {
         <div className="heading"><h1>{section === 'Saved' ? 'Saved spots' : 'Your activity'}<em>.</em></h1>
           <p>{section === 'Saved' ? 'Keep track of restaurants you want to revisit.' : 'See the choices you’ve made while discovering restaurants.'}</p></div>
         {notice && <p className="notice" role="alert">{notice}</p>}
+        {section === "Activity" && !demo && session?.role === "customer" && <Achievements token={token} revision={reload}/>}
         {!(section === 'Saved' ? saved : swipes).length ? <div className="empty">{section === 'Saved' ? <Bookmark size={32}/> : <History size={32}/>}<h2>{isLoading ? 'Loading…' : section === 'Saved' ? 'No saved restaurants yet' : 'No activity yet'}</h2>
           {!isLoading && <button className="primary" onClick={() => go('Discover')}>Explore restaurants</button>}</div> :
           <ul className="listing">{(section === 'Saved' ? saved.map(restaurant_id => ({ restaurant_id })) : swipes).map(item => {
             const restaurant = byId.get(item.restaurant_id);
             if (!restaurant) return <li key={item.restaurant_id}>Restaurant #{item.restaurant_id}</li>;
-            return <li key={item.restaurant_id}><Photo restaurant={restaurant}/><div><h2>{restaurant.name}</h2><p>{[restaurant.cuisine, restaurant.location].filter(Boolean).join(' · ')}</p>
+            return <li key={item.restaurant_id}><Photo restaurant={restaurant}/><div><h2>{restaurant.name}</h2><ClosureBanner restaurant={restaurant}/><p>{[restaurant.cuisine, restaurant.location].filter(Boolean).join(' · ')}</p>
               <button className="detail-link" onClick={() => setModal({ type: 'details', restaurant })}>View restaurant <ArrowRight size={15}/></button></div>
               {item.swipe_type ? <span className="status-pill">{swipeLabels[item.swipe_type]}</span> : <button className="outline" onClick={() => toggleSaved(item.restaurant_id)} disabled={busy}>Remove</button>}</li>;
           })}</ul>}
@@ -290,7 +328,8 @@ function App() {
 
     {modal && <Modal key={modal.type + (modal.restaurant?.restaurant_id || '')} onClose={() => setModal(null)}>
       {modal.type === 'account' ? <Account disabled={busy} profile={profile} session={session} owner={modal.owner} reason={modal.reason} onLogin={signIn} onLogout={signOut} onDashboard={() => { go('Owner dashboard'); setModal(null); }}/> :
-        <Details restaurant={modal.restaurant} demo={demo} token={session?.role === 'customer' ? token : null} userId={profile?.user_id} onSignIn={() => setModal({ type: 'account' })}/>}
+        modal.type === "add" ? <AddRestaurant token={token} onAdded={(restaurant) => { if (active) setHeld(active.restaurant_id); setPriority(old => [restaurant.restaurant_id, ...old.filter(id => id !== restaurant.restaurant_id)]); setCatalog(old => [...(old || []).filter(r => r.restaurant_id !== restaurant.restaurant_id), restaurant]); setModal(null); setCatalogRevision(v => v + 1); setReload(v => v + 1); setNotice("Restaurant added successfully."); }}/> :
+        <Details onChanged={() => { setCatalogRevision(v => v + 1); setReload(v => v + 1); }} restaurant={modal.restaurant} demo={demo} token={session?.role === 'customer' ? token : null} userId={profile?.user_id} onSignIn={() => setModal({ type: 'account' })}/>}
     </Modal>}
   </div>;
 }

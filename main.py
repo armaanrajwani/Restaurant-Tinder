@@ -28,3 +28,6 @@ app.include_router(reviews.router)
 from routes import owners, promotions
 app.include_router(owners.router)
 app.include_router(promotions.router)
+
+from routes import achievements
+app.include_router(achievements.router)

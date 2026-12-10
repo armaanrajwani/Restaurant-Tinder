@@ -75,3 +75,40 @@ def get_restaurant(
         )
 
     return restaurant
+
+from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
+from models.community import ClosureReport
+from schemas.restaurant import RestaurantCreate
+
+@router.post('/', response_model=RestaurantResponse, status_code=201)
+def add_restaurant(data: RestaurantCreate, db: Session = Depends(get_db), user: User = Depends(require_customer)):
+    duplicate = db.query(Restaurant).filter(
+        func.lower(Restaurant.name) == data.name.lower(),
+        func.lower(Restaurant.location) == data.location.lower()
+    ).first()
+    if duplicate:
+        raise HTTPException(409, 'A restaurant with this name and address already exists')
+    restaurant = Restaurant(**data.model_dump(), owner_id=None)
+    db.add(restaurant)
+    db.commit()
+    db.refresh(restaurant)
+    return restaurant
+
+@router.post('/{restaurant_id}/closure-report')
+def report_closure(restaurant_id: int, db: Session = Depends(get_db), user: User = Depends(require_customer)):
+    if not db.get(Restaurant, restaurant_id):
+        raise HTTPException(404, 'Restaurant not found')
+    key = (restaurant_id, user.user_id)
+    already = db.get(ClosureReport, key) is not None
+    if not already:
+        db.add(ClosureReport(restaurant_id=restaurant_id, user_id=user.user_id))
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            if not db.get(ClosureReport, key):
+                raise
+            already = True
+    count = db.query(ClosureReport).filter_by(restaurant_id=restaurant_id).count()
+    return {'closure_report_count': count, 'might_be_out_of_business': count >= 5, 'already_reported': already}

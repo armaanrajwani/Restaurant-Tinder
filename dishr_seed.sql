@@ -149,3 +149,12 @@ INSERT INTO restaurants (restaurant_id, owner_id, name, cuisine, price_range, lo
 (98, NULL, 'Alexandra''s Pizza', 'Pizza', '$', 'Halifax, NS', 'Pizza and donairs.', 'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=800'),
 (99, NULL, 'Freeman''s Little New York', 'Pizza', '$$', 'Halifax, NS', 'Pizza and casual meals.', 'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=800'),
 (100, NULL, 'Rinaldo''s Italian American Specialties', 'Italian', '$$', 'Windsor Street, Halifax, NS', 'Italian-American sandwiches and pizza.', 'https://images.unsplash.com/photo-1551183053-bf91a1d81141?w=800');
+USE dishr_test;
+CREATE TABLE IF NOT EXISTS restaurant_closure_reports (
+    restaurant_id INT NOT NULL,
+    user_id INT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (restaurant_id, user_id),
+    FOREIGN KEY (restaurant_id) REFERENCES restaurants(restaurant_id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES customers(user_id) ON DELETE CASCADE
+);

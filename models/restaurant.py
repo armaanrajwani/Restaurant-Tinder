@@ -29,3 +29,13 @@ class Restaurant(Base):
     description = Column(Text)
     # Link to an image displayed by the frontend.
     image_url = Column(String(500))
+
+# Counts are computed from unique customer reports, not a mutable counter.
+from sqlalchemy import select, func
+from sqlalchemy.orm import column_property
+from models.community import ClosureReport
+Restaurant.closure_report_count = column_property(
+    select(func.count(ClosureReport.user_id))
+    .where(ClosureReport.restaurant_id == Restaurant.restaurant_id)
+    .correlate_except(ClosureReport).scalar_subquery()
+)

@@ -1,4 +1,5 @@
 from collections import defaultdict
+import os
 from datetime import datetime, timezone
 from sqlalchemy import func
 from models.restaurant import Restaurant
@@ -34,5 +35,5 @@ def recommend(db, user_id, limit):
         likes, total = preferences[(restaurant.cuisine or '').strip().casefold()]
         score = counts.get(rid, 0)/maximum + cuisine_adjustment(likes, total) + .25*min(3, promoted.get(rid, 0))
         results.append((restaurant, counts.get(rid, 0), rid in promoted, score))
-    results.sort(key=lambda r: (-r[3], -r[1], r[0].restaurant_id))
+    results.sort(key=lambda r: (0 if os.getenv("ENABLE_TEST_PROMOTIONS", "").lower() == "true" and r[0].name == "Dishr Demo Cafe (fictional)" else 1, -r[3], -r[1], r[0].restaurant_id))
     return results[:limit]

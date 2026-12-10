@@ -67,8 +67,21 @@ export function Account({ disabled, profile, session, owner, reason, onLogin, on
   </>;
 }
 
-export function Details({ restaurant, demo, token, userId, onSignIn }) {
+export function Details({ restaurant, demo, token, userId, onSignIn, onChanged }) {
   const id = restaurant.restaurant_id;
+  const [closure, setClosure] = useState(restaurant);
+  const [reportMessage, setReportMessage] = useState("");
+  const [reported, setReported] = useState(false);
+  async function reportClosure() {
+    setBusy(true); setReportMessage("");
+    try {
+      const result = await api(`/restaurants/${id}/closure-report`, {token, method: "POST"});
+      setClosure(result); setReported(true);
+      setReportMessage(result.already_reported ? "You already reported this restaurant." : "Report submitted. Thank you.");
+      onChanged?.();
+    } catch (problem) { setReportMessage(problem.message); }
+    finally { setBusy(false); }
+  }
   const [reviews, setReviews] = useState(null);
   const [rating, setRating] = useState(null);
   const [error, setError] = useState('');
@@ -95,6 +108,7 @@ export function Details({ restaurant, demo, token, userId, onSignIn }) {
         rating: Number(form.get('rating')), comment: form.get('comment').trim() || null,
       } });
       setEditing(null);
+      onChanged?.();
       setRevision(value => value + 1);
     } catch (problem) { setError(problem.message); }
     finally { setBusy(false); }
@@ -105,6 +119,8 @@ export function Details({ restaurant, demo, token, userId, onSignIn }) {
     <h2 id="dialog-title">{restaurant.name}</h2>
     {restaurant.location && <p className="address"><MapPin size={16}/>{restaurant.location}</p>}
     <p>{restaurant.description}</p>
+    <ClosureBanner restaurant={closure}/>
+    {!demo && <><button className="outline" disabled={busy || reported} onClick={token ? reportClosure : onSignIn}>Report as out of business</button>{reportMessage && <p role="status">{reportMessage}</p>}</>} 
     {!demo && <><h3>Reviews</h3>
       {rating && <p className="address"><Star size={16}/>{rating.average_rating === null ? 'No ratings yet' : `${Number(rating.average_rating).toFixed(1)} / 5 · ${rating.total_reviews} reviews`}</p>}
       {error && <p className="notice" role="alert">{error}</p>}
@@ -122,9 +138,48 @@ export function Details({ restaurant, demo, token, userId, onSignIn }) {
   </>;
 }
 
+function SimulatedCheckout({ restaurant, busy, onPay, onClose }) {
+  const [error, setError] = useState('');
+  function pay(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const card = form.elements.card.value.replace(/\s/g, '');
+    const expiry = form.elements.expiry.value.match(/^(0[1-9]|1[0-2])\/([0-9]{2})$/);
+    if (!/^\d{16}$/.test(card) || !expiry || !/^\d{3,4}$/.test(form.elements.cvc.value)) {
+      setError('Enter a 16-digit test card, expiry (MM/YY), and 3 or 4 digit CVC.');
+      return;
+    }
+    const now = new Date();
+    if (new Date(2000 + Number(expiry[2]), Number(expiry[1]), 1) <= now) {
+      setError('Enter a future expiry date.'); return;
+    }
+    setError('');
+    form.reset(); // Never send or retain card details.
+    onPay();
+  }
+  return <Modal onClose={() => { if (!busy) onClose(); }}>
+    <h2 id="dialog-title">Promotion checkout</h2>
+    <p>{restaurant.name} · 7-day promotion</p>
+    <div className="checkout-total"><span>Total (CAD)</span><strong>$50.00</strong></div>
+    <p className="notice">Simulation only. Use fictional card details. No money will be charged.</p>
+    <form autoComplete="off" onSubmit={pay}>
+      <label>Cardholder name<input name="holder" required maxLength={100} placeholder="Test Owner" disabled={busy}/></label>
+      <label>Card number<input name="card" inputMode="numeric" required maxLength={19} placeholder="4242 4242 4242 4242" disabled={busy}/></label>
+      <div className="checkout-fields">
+        <label>Expiry date<input name="expiry" required maxLength={5} placeholder="MM/YY" disabled={busy}/></label>
+        <label>CVC<input name="cvc" type="password" inputMode="numeric" required maxLength={4} placeholder="123" disabled={busy}/></label>
+      </div>
+      <label>Billing postal code<input name="postal" required maxLength={12} placeholder="B3H 1Y2" disabled={busy}/></label>
+      {error && <p role="alert" className="notice">{error}</p>}
+      <div className="form-actions"><button className="primary" disabled={busy}>{busy ? 'Processing…' : 'Pay $50.00 (simulated)'}</button><button type="button" className="outline" disabled={busy} onClick={onClose}>Cancel</button></div>
+    </form>
+  </Modal>;
+}
+
 export function Owner({ token, onExpired }) {
   const [restaurants, setRestaurants] = useState(null);
   const [editing, setEditing] = useState(null);
+  const [checkout, setCheckout] = useState(null);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const expired = useRef(onExpired);
@@ -146,7 +201,8 @@ export function Owner({ token, onExpired }) {
       if (action === 'promote') {
         const result = await api(`/promotions/test-purchase/${restaurant.restaurant_id}`, { token, method: 'POST' });
         const end = new Date(result.ends_at_utc + 'Z');
-        setNotice(`Test promotion active until ${end.toLocaleDateString()}.`);
+        setCheckout(null);
+        setNotice(`Simulated payment successful! $50.00 CAD — promotion active until ${end.toLocaleDateString()}.`);
       } else {
         const fields = Object.fromEntries(form);
         const body = { ...fields, description: fields.description || null, image_url: fields.image_url || null };
@@ -157,7 +213,7 @@ export function Owner({ token, onExpired }) {
       }
     } catch (error) {
       if (error.status === 401) expired.current();
-      else setNotice(error.message);
+      else { setCheckout(null); setNotice(error.message); }
     } finally { setBusy(false); }
   }
 
@@ -175,7 +231,43 @@ export function Owner({ token, onExpired }) {
         <label>Image URL<input name="image_url" type="url" defaultValue={restaurant.image_url || ''} maxLength={500}/></label>
         <div className="form-actions"><button className="primary" disabled={busy}>Save listing</button><button className="outline" type="button" disabled={busy} onClick={() => setEditing(null)}>Cancel</button></div>
       </form> : <div className="form-actions"><button className="outline" disabled={busy} onClick={() => setEditing(restaurant.restaurant_id)}>Edit listing</button>
-        <button className="outline" disabled={busy} onClick={() => submit('promote', restaurant)}>Buy $50 test promotion</button></div>}
+        <button className="outline" disabled={busy} onClick={() => { setNotice(''); setCheckout(restaurant); }}>Buy $50 promotion</button></div>}
     </section>)}
+    {checkout && <SimulatedCheckout restaurant={checkout} busy={busy} onClose={() => setCheckout(null)} onPay={() => submit('promote', checkout)}/>}
   </>;
+}
+
+export function ClosureBanner({ restaurant }) {
+  return restaurant.might_be_out_of_business ? <p className="closure-banner" role="status">⚠ Might be out of business</p> : null;
+}
+
+export function Achievements({ token, revision }) {
+  const [badges, setBadges] = useState([]);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    const controller = new AbortController();
+    setError('');
+    api('/achievements/me', {token, signal: controller.signal}).then(setBadges).catch(e => { if (!controller.signal.aborted) setError(e.message); });
+    return () => controller.abort();
+  }, [token, revision]);
+  return <section className="achievement-section"><h2>Accomplishments</h2>{error && <p role="alert">{error}</p>}<div className="achievement-grid">{badges.map(b => <article key={b.name} className={'achievement ' + (b.earned ? 'earned' : '')}><strong>{b.earned ? '🏆' : '🔒'} {b.name}</strong><p>{b.description}</p><progress max={b.target} value={Math.min(b.progress,b.target)}/><small>{b.earned ? 'Earned' : `${b.progress} / ${b.target}`}</small></article>)}</div></section>;
+}
+
+export function AddRestaurant({ token, onAdded }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function submit(event) {
+    event.preventDefault(); setBusy(true); setError('');
+    const body = Object.fromEntries(new FormData(event.currentTarget));
+    try { const restaurant = await api('/restaurants/', {token, method:'POST', body}); onAdded(restaurant); }
+    catch (e) { setError(e.message); } finally { setBusy(false); }
+  }
+  return <><h2 id="dialog-title">Add a restaurant</h2><p>Share a missing restaurant with the Dishr community.</p><form onSubmit={submit}>
+    <label>Name<input name="name" required maxLength={150}/></label>
+    <label>Cuisine<input name="cuisine" required maxLength={100}/></label>
+    <label>Address<input name="location" required maxLength={255}/></label>
+    <label>Price range<select name="price_range">{['$', '$$', '$$$', '$$$$'].map(p => <option key={p}>{p}</option>)}</select></label>
+    <label>Description<textarea name="description" maxLength={2000}/></label>
+    {error && <p className="notice" role="alert">{error}</p>}<button className="primary" disabled={busy}>{busy ? 'Adding…' : 'Add restaurant'}</button>
+  </form></>;
 }

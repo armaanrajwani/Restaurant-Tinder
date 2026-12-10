@@ -122,3 +122,14 @@ textarea { min-height: 80px; resize: vertical; }
 .havent_been_not_interested span { background: #e8e8e8; color: #555; }
 .choices { gap: 8px; }
 .choices button { flex: 1; min-width: 0; max-width: 110px; }
+
+.closure-banner { background: #fff0c2; color: #704400; border: 1px solid #d6a343; border-radius: 8px; padding: 10px; font-weight: 650; }
+.achievement-section { margin: 20px 0; }
+.achievement-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); gap: 12px; }
+.achievement { border: 1px solid #ddd; border-radius: 12px; padding: 14px; }
+.achievement.earned { border-color: #b68b36; background: #fff8e7; color: #503800; }
+.achievement progress { display: block; width: 100%; margin: 8px 0; }
+.checkout-total { display:flex; justify-content:space-between; align-items:center; padding:14px; border:1px solid var(--line); border-radius:8px; }
+.checkout-total strong { font-size:24px; }
+.checkout-fields { display:grid; grid-template-columns:1fr 1fr; gap:12px; width:100%; }
+.checkout-fields input { min-width:0; width:100%; box-sizing:border-box; }

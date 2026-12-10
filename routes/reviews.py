@@ -14,6 +14,7 @@ from schemas.review import (
     RestaurantRatingResponse
 )
 from routes.auth import require_customer
+from services.moderation import validate_comment
 
 
 # Groups related API endpoints under one URL prefix.
@@ -43,6 +44,7 @@ def create_review(
             detail="Restaurant not found"
         )
 
+    validate_comment(data.comment)
     review = Review(
         user_id=current_user.user_id,
         restaurant_id=data.restaurant_id,
@@ -160,6 +162,9 @@ def update_review(
 
     # Only change fields explicitly supplied in the update request.
     updates = data.model_dump(exclude_unset=True)
+
+    if "comment" in updates:
+        validate_comment(updates["comment"])
 
     for field, value in updates.items():
         setattr(review, field, value)
